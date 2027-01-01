@@ -169,6 +169,9 @@ export default function Register() {
           Déjà un compte ?{' '}
           <Link href="/login" className="text-brand-600 font-medium">Se connecter</Link>
         </p>
+        <p className="text-center text-xs text-gray-400 mt-2">
+          Ou <Link href="/auth-email" className="text-brand-500">par e-mail (gratuit)</Link>
+        </p>
       </div>
     </div>
   )

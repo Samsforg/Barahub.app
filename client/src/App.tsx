@@ -8,6 +8,11 @@ const ArtisanDetail = lazy(() => import('./pages/ArtisanDetail'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Profile = lazy(() => import('./pages/Profile'))
+const Messages = lazy(() => import('./pages/Messages'))
+const Chat = lazy(() => import('./pages/Chat'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const Urgences = lazy(() => import('./pages/Urgences'))
+const AuthEmail = lazy(() => import('./pages/AuthEmail'))
 
 function PageLoader() {
   return (
@@ -26,8 +31,13 @@ export default function App() {
             <Route path="/" component={Home} />
             <Route path="/search" component={Search} />
             <Route path="/artisan/:id" component={ArtisanDetail} />
+            <Route path="/messages" component={Messages} />
+            <Route path="/chat/:id" component={Chat} />
+            <Route path="/notifications" component={Notifications} />
+            <Route path="/urgences" component={Urgences} />
             <Route path="/login" component={Login} />
             <Route path="/register" component={Register} />
+            <Route path="/auth-email" component={AuthEmail} />
             <Route path="/profile" component={Profile} />
             <Route>
               <div className="flex items-center justify-center min-h-screen text-gray-500">

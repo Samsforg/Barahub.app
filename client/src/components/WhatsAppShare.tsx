@@ -18,10 +18,12 @@ export function WhatsAppShare({
   const [isSharing, setIsSharing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Nettoyer le numéro de téléphone
+  // wa.me exige le format international sans le + (ex: 2250700000000)
   const cleanPhone = (phone: string | null) => {
     if (!phone) return ''
-    return phone.replace(/^\+225/, '').replace(/\s/g, '')
+    let digits = phone.replace(/[^0-9]/g, '')
+    if (digits.startsWith('0')) digits = '225' + digits.slice(1) // 07... -> 22507...
+    return digits
   }
 
   const handleShare = async () => {

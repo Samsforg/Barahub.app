@@ -135,6 +135,10 @@ export default function Login() {
           Pas encore de compte ?{' '}
           <Link href="/register" className="text-brand-600 font-medium">S'inscrire</Link>
         </p>
+        <p className="text-center text-xs text-gray-400 mt-2">
+          Sans SMS ?{' '}
+          <Link href="/auth-email" className="text-brand-500">Se connecter par e-mail (gratuit)</Link>
+        </p>
       </div>
     </div>
   )

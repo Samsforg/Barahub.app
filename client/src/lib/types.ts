@@ -81,6 +81,8 @@ export interface UrgentRequest {
   commune: string
   phone: string
   status: 'pending' | 'assigned' | 'resolved'
+  assigned_artisan_id: number | null
+  assigned_at: string | null
   created_at: string
 }
 

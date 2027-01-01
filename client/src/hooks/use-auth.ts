@@ -73,11 +73,36 @@ export function useAuth() {
     if (error) throw error
   }
 
+  // ---- OTP par e-mail (gratuit via Brevo SMTP, 300 e-mails/jour) ----
+  async function signInWithEmail(email: string, fullName?: string, isArtisan = false) {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        data: {
+          full_name: fullName || '',
+          is_artisan: isArtisan,
+          email,
+        },
+      },
+    })
+    if (error) throw error
+  }
+
   async function verifyOtp(phone: string, token: string) {
     const { data, error } = await supabase.auth.verifyOtp({
       phone,
       token,
       type: 'sms',
+    })
+    if (error) throw error
+    return data
+  }
+
+  async function verifyOtpEmail(email: string, token: string) {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token,
+      type: 'email',
     })
     if (error) throw error
     return data
@@ -94,5 +119,5 @@ export function useAuth() {
     if (error) throw error
   }
 
-  return { ...state, signInWithPhone, verifyOtp, signUp, signIn, signOut }
+  return { ...state, signInWithPhone, verifyOtp, signInWithEmail, verifyOtpEmail, signUp, signIn, signOut }
 }

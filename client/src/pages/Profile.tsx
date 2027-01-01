@@ -26,6 +26,8 @@ export default function Profile() {
   }
 
   const menuItems = [
+    { icon: '🔔', label: 'Notifications', action: () => navigate('/notifications') },
+    { icon: '🚨', label: 'Urgences (artisans)', action: () => navigate('/urgences') },
     { icon: '📋', label: 'Mes demandes de devis', action: () => {} },
     { icon: '💬', label: 'Mes messages', action: () => navigate('/messages') },
     { icon: '⭐', label: 'Mes avis', action: () => {} },

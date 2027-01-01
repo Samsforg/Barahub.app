@@ -167,8 +167,42 @@ create table if not exists public.urgent_requests (
   phone text not null,
   status text not null default 'pending'
     check (status in ('pending','assigned','resolved')),
+  assigned_artisan_id bigint references public.artisans(id) on delete set null,
+  assigned_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+-- Pour les bases déjà existantes (le create ci-dessus ne modifie pas une table existante) :
+alter table public.urgent_requests add column if not exists assigned_artisan_id bigint references public.artisans(id) on delete set null;
+alter table public.urgent_requests add column if not exists assigned_at timestamptz;
+
+-- Notification automatique des artisans vérifiés et en ligne de la commune concernée
+create or replace function public.notify_urgent_artisans()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.notifications (user_id, title, body, type, data)
+  select
+    a.user_id,
+    'Dépannage urgent',
+    'Un client dans ' || new.commune || ' demande : ' || new.problem_type || ' — Tél. : ' || new.phone || '.',
+    'urgent',
+    jsonb_build_object('urgent_request_id', new.id, 'commune', new.commune, 'problem_type', new.problem_type, 'phone', new.phone)
+  from public.artisans a
+  where a.commune = new.commune
+    and a.status = 'online'
+    and a.verified = true
+    and a.user_id is not null;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_urgent_created_notify on public.urgent_requests;
+create trigger on_urgent_created_notify
+  after insert on public.urgent_requests
+  for each row execute function public.notify_urgent_artisans();
 
 -- MOBILE PAYMENTS ---------------------------------------------
 create table if not exists public.mobile_payments (
@@ -181,7 +215,8 @@ create table if not exists public.mobile_payments (
   status text not null default 'pending'
     check (status in ('pending','success','failed')),
   reference text unique,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 -- NOTIFICATIONS -----------------------------------------------
@@ -256,14 +291,63 @@ create policy "urgent_insert" on public.urgent_requests
 create policy "urgent_select" on public.urgent_requests
   for select using (user_id = auth.uid() or user_id is null);
 
--- paiements : propriétaire uniquement
+-- un artisan de la commune (ou l'assigné) peut lire et traiter les urgences
+create policy "urgent_select_artisan" on public.urgent_requests
+  for select using (
+    (user_id = auth.uid() or user_id is null)
+    or exists (
+      select 1 from public.artisans a
+      where a.user_id = auth.uid()
+        and (a.commune = urgent_requests.commune or a.id = urgent_requests.assigned_artisan_id)
+    )
+  );
+create policy "urgent_update_artisan" on public.urgent_requests
+  for update using (
+    exists (
+      select 1 from public.artisans a
+      where a.user_id = auth.uid()
+        and (a.commune = urgent_requests.commune or a.id = urgent_requests.assigned_artisan_id)
+    )
+  );
+
+-- paiements : propriétaire uniquement, + update de statut (workflow paiement)
 create policy "payments_select" on public.mobile_payments
   for select using (user_id = auth.uid());
 create policy "payments_insert" on public.mobile_payments
   for insert with check (user_id = auth.uid());
+create policy "payments_update" on public.mobile_payments
+  for update using (user_id = auth.uid());
 
--- notifications : propriétaire uniquement
+-- notifications : lecture/mise à jour par le propriétaire ;
+-- l'insert est réservé au back-office (service_role / trigger),
+-- pas au client (évite le spam auto-orienté).
 create policy "notifications_select" on public.notifications
   for select using (user_id = auth.uid());
 create policy "notifications_update" on public.notifications
   for update using (user_id = auth.uid());
+
+-- ============================================================
+-- SÉCURITÉ : le badge « Vérifié » ne doit PAS être auto-assignable
+-- ============================================================
+-- La policy générique d'update artisans permettrait à un artisan
+-- de se mettre lui-même à verified = true. On y remédie avec un
+-- trigger : tout update effectué par un utilisateur authentifié
+-- (auth.uid() non nul) conserve la valeur de verified d'origine.
+-- Seuls les writes via service_role (back-office, auth.uid() = null)
+-- peuvent modifier verified.
+create or replace function public.protect_artisan_verified()
+returns trigger
+language plpgsql
+as $$
+begin
+  if auth.uid() is not null and new.verified is distinct from old.verified then
+    new.verified := old.verified;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_artisan_verified on public.artisans;
+create trigger protect_artisan_verified
+  before update on public.artisans
+  for each row execute function public.protect_artisan_verified();
