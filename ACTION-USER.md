@@ -12,11 +12,14 @@
 - **Si tu n'as JAMAIS exécuté le schéma** : colle tout le contenu de `supabase/schema.sql` et **Run**.
 - **Si les tables existent déjà** (cas normal) : colle **uniquement** ce bloc, puis **Run** :
 
+Ce bloc est **idempotent** : tu peux le recoller autant de fois que voulu.
+
 ```sql
 -- 1) Paiements : autoriser la mise à jour du statut par le propriétaire
+alter table public.mobile_payments add column if not exists updated_at timestamptz not null default now();
+drop policy if exists "payments_update" on public.mobile_payments;
 create policy "payments_update" on public.mobile_payments
   for update using (user_id = auth.uid());
-alter table public.mobile_payments add column if not exists updated_at timestamptz not null default now();
 
 -- 2) Badge "Vérifié" non auto-assignable
 create or replace function public.protect_artisan_verified()
@@ -56,18 +59,22 @@ create trigger on_urgent_created_notify
   after insert on public.urgent_requests
   for each row execute function public.notify_urgent_artisans();
 
+drop policy if exists "urgent_select_artisan" on public.urgent_requests;
 create policy "urgent_select_artisan" on public.urgent_requests
   for select using (
     (user_id = auth.uid() or user_id is null)
     or exists (select 1 from public.artisans a
       where a.user_id = auth.uid() and (a.commune = urgent_requests.commune or a.id = urgent_requests.assigned_artisan_id))
   );
+drop policy if exists "urgent_update_artisan" on public.urgent_requests;
 create policy "urgent_update_artisan" on public.urgent_requests
   for update using (
     exists (select 1 from public.artisans a
       where a.user_id = auth.uid() and (a.commune = urgent_requests.commune or a.id = urgent_requests.assigned_artisan_id))
   );
 ```
+
+**Résultat attendu : « Success. N rows »** (pas d'erreur). Puis vérifie avec le bloc ci-dessous (3+2+3).
 
 **Vérification** : aucune ligne rouge. Si « already exists » apparaît sur une policy → c'est déjà appliqué, ignore et passe au point suivant.
 Pour **mettre un artisan à `verified = true`** : SQL Editor →
